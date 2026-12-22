@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parallel Sudoku Solver – Dashboard</title>
+<style>
+:root{
+  --bg:#f5f6f8; --panel:#ffffff; --text:#1c2230; --muted:#667085; --border:#dfe3ea; --accent:#2563eb;
+  --seq:#64748b; --p1:#3b82f6; --p2:#14b8a6; --p4:#f59e0b; --p8:#ef4444;
+  --good:#16a34a; --bad:#dc2626; --warn:#d97706;
+  --good-bg:#dcfce7; --bad-bg:#fee2e2; --warn-bg:#fef3c7;
+  --grid-bg:#ffffff; --grid-line:#cbd2dc; --grid-thick:#1c2230; --given:#111827; --placed:#2563eb;
+  --hi-place:#bbf7d0; --hi-undo:#fecaca; --idle:#eef0f4;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0f1420; --panel:#171e2e; --text:#e6e9f0; --muted:#98a2b3; --border:#2b3550; --accent:#60a5fa;
+    --seq:#94a3b8; --p1:#60a5fa; --p2:#2dd4bf; --p4:#fbbf24; --p8:#f87171;
+    --good:#4ade80; --bad:#f87171; --warn:#fbbf24;
+    --good-bg:#12361f; --bad-bg:#3b1616; --warn-bg:#3b2f10;
+    --grid-bg:#10172a; --grid-line:#2f3a57; --grid-thick:#cbd5e1; --given:#f1f5f9; --placed:#60a5fa;
+    --hi-place:#14532d; --hi-undo:#7f1d1d; --idle:#1f2840;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;padding:18px 24px 6px}
+h1{margin:0;font-size:22px}
+.sub{margin:2px 0 0;color:var(--muted)}
+.hdr-right{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.badge{font-size:12px;padding:4px 10px;border-radius:999px;background:var(--idle);color:var(--muted);border:1px solid var(--border)}
+.badge.warn{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+.btn,button.btn{font:inherit;font-size:13px;padding:6px 12px;border-radius:8px;border:1px solid var(--border);background:var(--panel);color:var(--text);cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{opacity:.5;cursor:default}
+nav.tabs{display:flex;gap:4px;padding:8px 24px 0;border-bottom:1px solid var(--border);overflow-x:auto}
+nav.tabs button{font:inherit;background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;color:var(--muted);cursor:pointer;white-space:nowrap}
+nav.tabs button.active{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
+main{padding:20px 24px 60px;max-width:1280px;margin:0 auto}
+section[hidden]{display:none}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:18px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+.card .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.card .v{font-size:26px;font-weight:650;margin-top:2px}
+.card .s{font-size:12px;color:var(--muted)}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:18px}
+.panel h2{margin:0 0 4px;font-size:16px}
+.panel h3{margin:14px 0 6px;font-size:14px}
+.panel p.hint{margin:0 0 10px;color:var(--muted);font-size:13px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:18px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0 2px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.legend i.line{height:3px;border-radius:2px;vertical-align:3px;width:16px}
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
+.controls label{font-size:13px;color:var(--muted);display:flex;gap:6px;align-items:center}
+select,input[type=text],textarea{font:inherit;font-size:13px;padding:5px 8px;border-radius:8px;border:1px solid var(--border);background:var(--panel);color:var(--text)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 9px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--muted);font-size:12px}
+td.good{background:var(--good-bg)} td.bad{background:var(--bad-bg)}
+.scroll{overflow-x:auto}
+.pass{color:var(--good);font-weight:600} .fail{color:var(--bad);font-weight:600}
+.note{background:var(--warn-bg);color:var(--text);border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:13px}
+.findings li{margin:4px 0}
+svg text{fill:var(--muted);font-size:11px}
+svg .axis{stroke:var(--border)}
+svg .lbl{fill:var(--text)}
+/* visualizer */
+.vz{display:grid;grid-template-columns:minmax(330px,420px) 1fr;gap:18px;align-items:start}
+@media (max-width:980px){.vz{grid-template-columns:1fr}}
+.vz h2{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.chip{font-size:12px;padding:2px 9px;border-radius:999px;background:var(--idle);color:var(--muted);font-weight:500}
+.chip.run{background:var(--warn-bg);color:var(--warn)} .chip.ok{background:var(--good-bg);color:var(--good)} .chip.bad{background:var(--bad-bg);color:var(--bad)}
+canvas{display:block;max-width:100%}
+.stats{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:13px}
+.stats b{font-variant-numeric:tabular-nums}
+.workers{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:10px}
+.wk{border:1px solid var(--border);border-radius:10px;padding:8px;background:var(--bg)}
+.wk.win{border-color:var(--good);box-shadow:0 0 0 2px var(--good-bg)}
+.wk .t{display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px}
+.bars .row{display:grid;grid-template-columns:90px 1fr 90px;gap:8px;align-items:center;margin:4px 0;font-size:12px}
+.bars .track{height:14px;background:var(--idle);border-radius:7px;overflow:hidden}
+.bars .fill{height:100%;border-radius:7px}
+.result{margin-top:12px;padding:12px 14px;border-radius:10px;background:var(--idle);font-size:13px}
+.result .big{font-size:20px;font-weight:650}
+code{background:var(--idle);padding:1px 6px;border-radius:5px;font-size:12px}
+pre{background:var(--idle);padding:12px;border-radius:10px;overflow-x:auto;font-size:12px}
+.sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Parallel Sudoku Solver</h1>
+    <p class="sub">Serial vs parallel MRV backtracking · C# / .NET 11 · Task Parallel Library · PDC semester project</p>
+  </div>
+  <div class="hdr-right">
+    <span id="dataBadge" class="badge">no data</span>
+    <label class="btn">Load results.json<input id="fileIn" type="file" accept=".json,.js" hidden></label>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="overview" class="active">Overview</button>
+  <button data-tab="bench">Benchmarks</button>
+  <button data-tab="viz">Live visualizer</button>
+  <button data-tab="tests">Correctness tests</button>
+  <button data-tab="method">Method &amp; how to run</button>
+</nav>
+
+<main>
+<!-- ======================= OVERVIEW ======================= -->
+<section id="tab-overview">
+  <div id="noteBox"></div>
+  <div class="cards" id="kpis"></div>
+  <div class="two">
+    <div class="panel"><h2>Speedup vs workers</h2><p class="hint">Aggregate speedup per dataset (mean sequential time ÷ mean parallel time). Dashed line = ideal linear speedup.</p><div id="ovSpeed"></div><div class="legend" id="ovSpeedLg"></div></div>
+    <div class="panel"><h2>Median solve time</h2><p class="hint">Mean over the puzzles of each dataset of the per-puzzle median (log scale).</p><div id="ovTime"></div><div class="legend" id="ovTimeLg"></div></div>
+  </div>
+  <div class="panel"><h2>Findings from this data set</h2><ul class="findings" id="findings"></ul></div>
+</section>
+
+<!-- ======================= BENCHMARKS ======================= -->
+<section id="tab-bench" hidden>
+  <div class="controls">
+    <label>Grid size <select id="bSize"><option value="0">All</option><option value="9">9×9</option><option value="16">16×16</option></select></label>
+    <label><input type="checkbox" id="bLog" checked> Log scale for time</label>
+  </div>
+  <div class="two">
+    <div class="panel"><h2>Execution time</h2><p class="hint">Sequential vs parallel with 1, 2, 4 and 8 workers.</p><div id="bTime"></div><div class="legend" id="bTimeLg"></div></div>
+    <div class="panel"><h2>Speedup S = Ts / Tp</h2><p class="hint">Above 1 the parallel version is faster.</p><div id="bSpeed"></div><div class="legend" id="bSpeedLg"></div></div>
+    <div class="panel"><h2>Efficiency E = S / P</h2><p class="hint">100 % means every worker was fully useful.</p><div id="bEff"></div><div class="legend" id="bEffLg"></div></div>
+    <div class="panel"><h2>Work done: search nodes</h2><p class="hint">Parallel nodes ÷ sequential nodes. Above 1 = extra search in other branches; below 1 = the solution was reached sooner (hardware independent).</p><div id="bWork"></div><div class="legend" id="bWorkLg"></div></div>
+  </div>
+  <div class="panel"><h2>Table 5 – execution time (ms), mean / median</h2><div class="scroll" id="t5"></div></div>
+  <div class="panel"><h2>Table 6 – speedup S and efficiency E%</h2><div class="scroll" id="t6"></div></div>
+  <div class="panel"><h2>Per-puzzle results</h2><p class="hint">Median of the timed runs in ms; the small value under each parallel time is the speedup. Green = faster than sequential, red = slower.</p><div class="scroll" id="tPuz"></div></div>
+</section>
+
+<!-- ======================= VISUALIZER ======================= -->
+<section id="tab-viz" hidden>
+  <div class="panel">
+    <div class="controls">
+      <label>Size <select id="vSize"><option value="9">9×9</option><option value="16">16×16</option></select></label>
+      <label>Puzzle <select id="vPuz"></select></label>
+      <label>Workers P <select id="vP"><option>1</option><option>2</option><option selected>4</option><option>8</option></select></label>
+      <label>Speed <input type="range" id="vSpeed" min="0" max="11" value="5"> <span id="vSpeedTxt" style="min-width:90px"></span></label>
+    </div>
+    <div class="controls">
+      <button class="btn primary" id="vPlay">▶ Start</button>
+      <button class="btn" id="vStep">Step</button>
+      <button class="btn" id="vReset">Reset</button>
+      <label>Custom puzzle <input type="text" id="vCustom" size="30" placeholder="paste 81 or 256 symbols (0 or . = empty)"></label>
+      <button class="btn" id="vUse">Use</button>
+      <span id="vMsg" style="font-size:12px;color:var(--bad)"></span>
+    </div>
+    <p class="hint" style="margin:0">Both solvers start together and advance in lock-step. One <b>tick</b> = one search step (a placement or an undo) per active worker. The parallel side builds the frontier serially first, then workers take one board at a time; when one worker finds a solution the others are cancelled. This is a step-count model of the same algorithm as the C# code, so it shows <i>what</i> the parallel design does; real wall-clock times are on the Benchmarks tab.</p>
+  </div>
+
+  <div class="vz">
+    <div class="panel">
+      <h2>Serial solver <span class="chip" id="sChip">ready</span></h2>
+      <canvas id="sCanvas" width="400" height="400"></canvas>
+      <div class="stats">
+        <span>ticks <b id="sSteps">0</b></span><span>placements <b id="sNodes">0</b></span>
+        <span>backtracks <b id="sBack">0</b></span><span>depth <b id="sDepth">0</b></span>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Parallel solver <span class="chip" id="pChip">ready</span></h2>
+      <div class="stats" style="margin:0 0 8px">
+        <span>phase <b id="pPhase">–</b></span><span>ticks <b id="pTicks">0</b></span>
+        <span>frontier boards <b id="pFront">0</b></span><span>total work <b id="pWork">0</b></span>
+      </div>
+      <h3 style="margin-top:0">Task queue (frontier boards)</h3>
+      <canvas id="qCanvas" width="700" height="60" style="width:100%"></canvas>
+      <div class="legend" id="qLegend"></div>
+      <div class="workers" id="workers"></div>
+      <h3>Timeline of workers</h3>
+      <canvas id="gCanvas" width="700" height="220" style="width:100%"></canvas>
+      <div class="legend" id="gLegend"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Race</h2>
+    <div class="bars" id="bars"></div>
+    <div class="result" id="vResult">Press <b>Start</b> to run both solvers.</div>
+  </div>
+</section>
+
+<!-- ======================= TESTS ======================= -->
+<section id="tab-tests" hidden>
+  <div class="panel"><h2>Functional tests (report Table 4)</h2><p class="hint">Run by the C# program (<code>dotnet run -c Release -- test</code>) for both grid sizes. F9 is added by the benchmark: every timed result is passed through the independent verifier.</p><div class="scroll" id="testTable"></div></div>
+</section>
+
+<!-- ======================= METHOD ======================= -->
+<section id="tab-method" hidden>
+  <div class="panel">
+    <h2>How the two solvers work</h2>
+    <h3>Sequential baseline</h3>
+    <p>Recursive backtracking with the <b>Minimum Remaining Values</b> heuristic: pick the empty cell with the fewest legal candidates (ties: first in row-major order), try its candidates in ascending order, undo on failure. Candidates are bit masks.</p>
+    <h3>Parallel solver (shared-memory task parallelism, TPL)</h3>
+    <ol>
+      <li><b>Frontier expansion (serial).</b> Starting from the puzzle, every board is replaced by one copy per candidate of its MRV cell, level by level, until there are at least <code>8 × P</code> independent boards.</li>
+      <li><b>Parallel search.</b> <code>Parallel.ForEach</code> with <code>MaxDegreeOfParallelism = P</code> and a <code>NoBuffering</code> partitioner hands out one board at a time, so a worker that finishes early takes the next board. Each task owns its own cloned board, so no lock is needed while searching.</li>
+      <li><b>First result wins.</b> The solution reference is written inside a <code>lock</code> (<code>solution ??= board</code>); the winner calls <code>CancellationTokenSource.Cancel()</code> and <code>loop.Stop()</code>. Cancellation is cooperative: every recursive call checks the token.</li>
+    </ol>
+    <h3>What to expect</h3>
+    <ul>
+      <li>Easy puzzles take a fraction of a millisecond, so copying boards and scheduling tasks cost more than they save: speedup ≤ 1.</li>
+      <li>Hard puzzles are different: the time to the <i>first</i> solution depends on which branch holds it. Speedup can be well below P, or even above P (super-linear), and it is irregular between puzzles (Rao &amp; Kumar).</li>
+      <li>Workers beyond the number of logical processors only share the same cores, so P = 8 cannot beat P = 4 on a 4-core machine for CPU-bound work.</li>
+    </ul>
+  </div>
+  <div class="panel">
+    <h2>Commands</h2>
+<pre>dotnet run -c Release -- all                 # tests + full benchmark, refreshes dashboard/results.js
+dotnet run -c Release -- test                # functional tests only
+dotnet run -c Release -- bench --runs 10 --warmup 3 --timeout 60 --workers 1,2,4,8
+dotnet run -c Release -- solve --demo 9 --workers 4
+dotnet run -c Release -- solve --puzzle "530070000600195000..." --workers 8
+dotnet run -c Release -- generate --seed 42  # rebuilds data/puzzles.csv</pre>
+    <p>After <code>all</code> finishes, reload this page (or use <b>Load results.json</b>) to see your own measurements.</p>
+  </div>
+</section>
+</main>
+
+<script src="results.js" onerror="void 0"></script>
+<script>
+"use strict";
+/* Built-in copy of data/puzzles.csv so the visualizer works even without results.js */
+const BUILTIN_PUZZLES = /*PUZZLES*/[{"id":"9x9-E1","size":9,"level":"easy","clues":39,"seqNodes":43,"unique":"yes","puzzle":"580270004064853700029610580805407000630000000247060800000790402078000306402500000"},{"id":"9x9-E2","size":9,"level":"easy","clues":38,"seqNodes":44,"unique":"yes","puzzle":"180000642709600800260030000601308025502010300000020410400050209000184000005260184"},{"id":"9x9-E3","size":9,"level":"easy","clues":37,"seqNodes":45,"unique":"yes","puzzle":"400016000000745102006030407607192003012000074500000000703020019000503206204900035"},{"id":"9x9-E4","size":9,"level":"easy","clues":36,"seqNodes":46,"unique":"yes","puzzle":"034002076009001000170040000015870000000004915000009087061400002700003561092605048"},{"id":"9x9-E5","size":9,"level":"easy","clues":36,"seqNodes":46,"unique":"yes","puzzle":"806150004004800050100000036709000500560700340308060009000085010000010493207090685"},{"id":"9x9-M1","size":9,"level":"medium","clues":33,"seqNodes":49,"unique":"yes","puzzle":"100000075069007208754800000000389040000064521400000003643070000500008300000400052"},{"id":"9x9-M2","size":9,"level":"medium","clues":31,"seqNodes":51,"unique":"yes","puzzle":"070300501006004800309100700010000350928600004000000009800093610590000028000000035"},{"id":"9x9-M3","size":9,"level":"medium","clues":30,"seqNodes":52,"unique":"yes","puzzle":"007081000004900000600005703000000204080020950140007608703010000001009070495006000"},{"id":"9x9-M4","size":9,"level":"medium","clues":28,"seqNodes":54,"unique":"yes","puzzle":"006007090102008004085060210801400000450036000063000000000070000008009020230000060"},{"id":"9x9-M5","size":9,"level":"medium","clues":31,"seqNodes":58,"unique":"yes","puzzle":"003400087000395000000170000602703000800050200049060000300502600020010890106800004"},{"id":"9x9-H1","size":9,"level":"hard","clues":25,"seqNodes":222,"unique":"yes","puzzle":"000090035407800001000200000600700000320041700009000004000038006008002100500000003"},{"id":"9x9-H2","size":9,"level":"hard","clues":25,"seqNodes":287,"unique":"yes","puzzle":"009001683500000090000700100020008004003000850000430001000000700200015300006000008"},{"id":"9x9-H3","size":9,"level":"hard","clues":27,"seqNodes":366,"unique":"yes","puzzle":"000036420000400080001000900960143000002000000400702008700000010030004800085010004"},{"id":"9x9-H4","size":9,"level":"hard","clues":28,"seqNodes":579,"unique":"yes","puzzle":"700063000000000907081070030003020471074006000000000009300081600817040000090000010"},{"id":"9x9-H5","size":9,"level":"hard","clues":25,"seqNodes":1364,"unique":"yes","puzzle":"001070409000902008000000700007094000000200040100080500400600000019000250708000100"},{"id":"16x16-E1","size":16,"level":"easy","clues":132,"seqNodes":127,"unique":"no","puzzle":"000D1AE80C0356045400C0G001EA70028A010000700000G300G0D0B05600010ABC9000700050F000F100360GE000009C0653000BF081007D00004180B0900000000EF8A0C0396G05C00BE72D604010A0080F0506DE20C000654G000C1000DE272B000ED00900001FAE005F00270B396G0G6000C0401FA00E0F00006300D027CB"},{"id":"16x16-E2","size":16,"level":"easy","clues":134,"seqNodes":131,"unique":"no","puzzle":"0G00205C9B8F0A00C500A0D4E100000F908060G0030DC07500A080F9C700E61G6C107000800E00D909300FE02074010C04750090600C0BFE80001G06AD3027000B90001F0003G007530090B0G2C7FE600106C00G0090000307C24A30F6E0000B30090E60705000C07004D0800CG0B00000FE002109000000120054A0BEF03090"},{"id":"16x16-E3","size":16,"level":"easy","clues":124,"seqNodes":138,"unique":"no","puzzle":"70E080000000006030050DF4E000BA82280ACE000003000F000009000802EG00B2A6700003000800E0G120060F0D00300F08309CA20B0000005000D00700060B0000GF1D05EC20401G00A00004080E5C840007CE0090F0G1050E400BFG0039060060E10FC97000D40010B0038D00C79050C7D00210FG03BA400200506B300F00"},{"id":"16x16-E4","size":16,"level":"easy","clues":127,"seqNodes":151,"unique":"no","puzzle":"0E50000D0001A0B990B085F023DG000016C0900AF0E0D0300000107040A9E008000BA05000001C0DD02060005080G0F00005EF3002100B06EGF0D0C1B700004A00D1B0940AF00G0002EG0D07000BF8000F0830000D70090BB4690A00GE23010C0B104005E830C0002C00710009043000F00E200000070A940090F8E000C20610"},{"id":"16x16-E5","size":16,"level":"easy","clues":132,"seqNodes":156,"unique":"no","puzzle":"00000A0067E030G00A0002G3B015007E42000076DF00B590000715000040D0F0GE030100A0F000B0980000DAC070003G04A00E320B98016701C0900500GEA40F0900BF58E00040A00G4A070E85BF10000F00DG000C00070337E2090100DG8F0B067EC009G003F005A00000E70850901050F8A040000006E00B015D0F7000034A"},{"id":"16x16-M1","size":16,"level":"medium","clues":93,"seqNodes":304,"unique":"no","puzzle":"G0000F00509B000300000G00300600B560100BC500DG700000C0860300EF00000DG501F00B00640000B000680000G50D1003000000000270086020B00000F01030EF00DA00000B0C0000020000G000000A0000E0C00000402C0064010000D00A00000050000D070B0040000005093180005C0030000E4000E020A040F3005C0G"},{"id":"16x16-M2","size":16,"level":"medium","clues":130,"seqNodes":678,"unique":"no","puzzle":"C0D50064F8G17B0008FGA07B09300005000E8000005060000943250DB0E00F80057D3400CG08A0EB8GCF0B061049275000040D070E0A0C0F0E6BG08C70D0913401000A0E000BF5000009000000000G18D700080G5C0FB00900000000G1040070008107500B60G20000A7400800CGE0060B0600G000050801002006E984130007"},{"id":"16x16-M3","size":16,"level":"medium","clues":125,"seqNodes":797,"unique":"no","puzzle":"3010EF00D0560BG0650D204BEF0C38104BG2D000918007F000F001300G00000D0G74689030000F500003050060A0E0700080470GC0FD0103D0000B01000000060090000050C0G00B00078910B20GACD0A0D00200704F009803000DA0006104E7B031FC5EA6D8000G700GA000009B5E0000CF1000G0008000806A04700000B000"},{"id":"16x16-M4","size":16,"level":"medium","clues":119,"seqNodes":1252,"unique":"no","puzzle":"5F0003004109067E00064000030000FB00G07006F5001009040805007A0002DG4901BF00000003G0DG03E00A005040067E000061GD3CF5080B00G0C004107002E03060A0C0D0BF80005020008BF0906A0800000D600007239004000F0003GD0020D0000900008B00000B00FG00072030C5FG020E100409070079080032E00G00"},{"id":"16x16-M5","size":16,"level":"medium","clues":125,"seqNodes":2858,"unique":"no","puzzle":"2000067FB004005007C00ED280903B4G00003000D02EC06FG03400890CF00000BF00002090700G300GE00007F00000A07900E3GD208A00CB805A4C000E03091701000B3EA25D0C00500000040000000640F700A01068030E00GB00100000000505800003E0AG009C30B08250000900G0C009D0EA5812B0F0A00G700C4B3F0020"},{"id":"16x16-H1","size":16,"level":"hard","clues":99,"seqNodes":74749,"unique":"no","puzzle":"E0040800000000000063C90000000D0000000E102000C7F000000A0658G04B1E0G2A070030E1850000080B0000009000000E8D00070F00G000F0A0G0C08501300D0200000300000CC000100000000E0400A15079B00E00DG000F200800090A001A300090E0040G80F00760009000030120G000040000DC00090DB0A0820G700F"},{"id":"16x16-H2","size":16,"level":"hard","clues":118,"seqNodes":76617,"unique":"no","puzzle":"A05080C30000006400000FA00406270040D0G0005AF930000G20600000080F9AG702E0004031B0098140000B060E007G60AD00G00900400890000300CG200D00000G463E008000AD00E60G00FD0000C20A000800000BE0432008A00FE06400B5E09A00780FB0000172800AE06040G00F1304000090A08020F000300007C29000"},{"id":"16x16-H3","size":16,"level":"hard","clues":107,"seqNodes":91555,"unique":"no","puzzle":"BA00000000000200000009000260000004000D2030000E0086204000B00900135010E70000000C040E07G01000F32DB00FC32B0000G0E07A000B00C0A900018500AE005C040F800008007000D000300C900F0061C000B0E0035000A016820400200A00300090100GE974008003050BA20C3000020016900E008690002B0A0300"},{"id":"16x16-H4","size":16,"level":"hard","clues":111,"seqNodes":200380,"unique":"no","puzzle":"01060000040A0G0FE0G0930070B1C0050A00002F00D8700000D0070000G200A40059610G000CA47B070002000003060G0000000000608530106000090040200DG000A0070E000800B0008D539004G2F0D080000E0020004000A0000C0380B10E590AE600F0C040B160E00000010000D80070CFD0003960G2FD00040002E0509A"},{"id":"16x16-H5","size":16,"level":"hard","clues":116,"seqNodes":201377,"unique":"no","puzzle":"4000C020E1050000A900F0400000005000005010DA00B4000300090D700F60CG056200000000CGB4D000900040CB5E60700A00G02E00003100B405020003F0900000E18300AD007B0A090400000G08E00470G206300EA0D081E3DA09B04000009D1000BF06G00000004C0E00800170AF3E000D00FB70060CB0A00G005000D910"}];
+let R = window.SUDOKU_RESULTS || null;
+
+/* ------------------------------------------------------------------ helpers */
+const $ = id => document.getElementById(id);
+const LEVELS = ["easy","medium","hard"];
+const dsName = d => `${d.size}×${d.size} ${d.level[0].toUpperCase()+d.level.slice(1)}`;
+function fmtMs(v){ if(v==null||isNaN(v)) return "–"; if(v>=1000) return (v/1000).toFixed(2)+" s"; if(v>=100) return v.toFixed(0)+" ms"; if(v>=10) return v.toFixed(1)+" ms"; return v.toFixed(2)+" ms"; }
+const fnum = (v,d=2) => v==null||isNaN(v) ? "–" : v.toFixed(d);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const CFG_COLORS = {seq:"var(--seq)",1:"var(--p1)",2:"var(--p2)",4:"var(--p4)",8:"var(--p8)"};
+const DS_COLORS = ["#93c5fd","#3b82f6","#1d4ed8","#fdba74","#f97316","#c2410c"];
+const sym = v => v===0 ? "" : "0123456789ABCDEFG"[v];
+const workersList = () => (R && R.meta.settings.workers) ? R.meta.settings.workers : [1,2,4,8];
+
+function legend(el, items, line){
+  $(el).innerHTML = items.map(i=>`<span><i class="${line?'line':''}" style="background:${i.color}"></i>${i.name}</span>`).join("");
+}
+
+/* ------------------------------------------------------------------ SVG charts */
+function niceMax(v){ const e=Math.pow(10,Math.floor(Math.log10(v))); const f=v/e; return (f<=1?1:f<=2?2:f<=5?5:10)*e; }
+function barChart({cats,series,log,height=300}){
+  const W=760,H=height,m={l:58,r:10,t:10,b:44}, iw=W-m.l-m.r, ih=H-m.t-m.b;
+  const vals=series.flatMap(s=>s.vals).filter(v=>v!=null&&v>0);
+  if(!vals.length) return "<p class='hint'>No data.</p>";
+  let y, ticks=[], base;
+  if(log){
+    let lo=Math.floor(Math.log10(Math.min(...vals))), hi=Math.ceil(Math.log10(Math.max(...vals))); if(hi<=lo) hi=lo+1;
+    y=v=>m.t+ih*(1-(Math.log10(v)-lo)/(hi-lo)); for(let e=lo;e<=hi;e++) ticks.push(Math.pow(10,e)); base=m.t+ih;
+  } else {
+    const mx=niceMax(Math.max(...vals)); y=v=>m.t+ih*(1-v/mx); for(let i=0;i<=4;i++) ticks.push(mx*i/4); base=m.t+ih;
+  }
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img">`;
+  ticks.forEach(t=>{ s+=`<line class="axis" x1="${m.l}" x2="${W-m.r}" y1="${y(t)}" y2="${y(t)}"/><text x="${m.l-6}" y="${y(t)+4}" text-anchor="end">${t>=1000?(t/1000)+"s":t<1&&t>0?+t.toPrecision(2):+t.toPrecision(3)}</text>`; });
+  const gw=iw/cats.length, bw=Math.min(24,gw*0.8/series.length);
+  cats.forEach((c,i)=>{
+    const gx=m.l+gw*i+gw/2-bw*series.length/2;
+    series.forEach((se,j)=>{
+      const v=se.vals[i]; if(v==null||v<=0) return;
+      const top=y(v), x=gx+j*bw;
+      s+=`<rect x="${x}" y="${top}" width="${bw-1.5}" height="${Math.max(1,base-top)}" rx="2" fill="${se.color}"><title>${c} · ${se.name}: ${fmtMs(v)}</title></rect>`;
+    });
+    s+=`<text class="lbl" x="${m.l+gw*i+gw/2}" y="${H-m.b+16}" text-anchor="middle">${c}</text>`;
+  });
+  return s+"</svg>";
+}
+function lineChart({xs,series,ideal,height=300,yFmt=v=>v,yMin=0}){
+  const W=760,H=height,m={l:58,r:14,t:10,b:40}, iw=W-m.l-m.r, ih=H-m.t-m.b;
+  const vals=series.flatMap(s=>s.vals).filter(v=>v!=null).concat(ideal?ideal:[]);
+  if(!vals.length) return "<p class='hint'>No data.</p>";
+  const mx=niceMax(Math.max(...vals)*1.05), mn=yMin;
+  const y=v=>m.t+ih*(1-(v-mn)/(mx-mn)), x=i=>m.l+iw*(xs.length===1?0.5:i/(xs.length-1))*0.92+iw*0.04;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img">`;
+  for(let i=0;i<=4;i++){ const t=mn+(mx-mn)*i/4; s+=`<line class="axis" x1="${m.l}" x2="${W-m.r}" y1="${y(t)}" y2="${y(t)}"/><text x="${m.l-6}" y="${y(t)+4}" text-anchor="end">${yFmt(+t.toPrecision(3))}</text>`; }
+  xs.forEach((p,i)=>{ s+=`<text class="lbl" x="${x(i)}" y="${H-m.b+18}" text-anchor="middle">P = ${p}</text>`; });
+  if(ideal){ s+=`<polyline fill="none" stroke="var(--muted)" stroke-dasharray="5 4" stroke-width="1.5" points="${ideal.map((v,i)=>x(i)+","+y(v)).join(" ")}"/>`; }
+  series.forEach(se=>{
+    const pts=se.vals.map((v,i)=>v==null?null:[x(i),y(v)]);
+    const path=pts.filter(Boolean).map(p=>p.join(",")).join(" ");
+    s+=`<polyline fill="none" stroke="${se.color}" stroke-width="2.2" ${se.dash?'stroke-dasharray="2 3"':''} points="${path}"/>`;
+    pts.forEach((p,i)=>{ if(p) s+=`<circle cx="${p[0]}" cy="${p[1]}" r="3.6" fill="${se.color}"><title>${se.name}, P=${xs[i]}: ${yFmt(+se.vals[i].toFixed(3))}</title></circle>`; });
+  });
+  return s+"</svg>";
+}
+
+/* ------------------------------------------------------------------ results rendering */
+function dsSeries(valFn, datasets){
+  return datasets.map((d,i)=>({name:dsName(d),color:DS_COLORS[(d.size===9?0:3)+LEVELS.indexOf(d.level)],vals:workersList().map(p=>valFn(d,p)),dash:false}));
+}
+function renderOverview(){
+  if(!R){ $("kpis").innerHTML=""; $("findings").innerHTML="<li>No results loaded. Run <code>dotnet run -c Release -- all</code>, or use “Load results.json”.</li>"; return; }
+  const m=R.meta, ds=R.datasets, W=workersList();
+  $("noteBox").innerHTML = m.note ? `<div class="note"><b>About this data:</b> ${m.note}</div>` : "";
+  let best=null, worst=null;
+  ds.forEach(d=>W.forEach(p=>{ const x=d.perP[p]; if(!x||x.speedup==null) return; if(!best||x.speedup>best.s) best={s:x.speedup,d,p}; if(!worst||x.speedup<worst.s) worst={s:x.speedup,d,p}; }));
+  const t=R.tests, pass=t.filter(x=>x.pass).length;
+  const kp=[
+    ["Logical processors", m.machine.logicalProcessors, m.machine.cpu],
+    ["Puzzles benchmarked", R.results.length, `${m.settings.runs} timed runs per configuration`],
+    ["Best speedup", best?best.s.toFixed(2)+"×":"–", best?`${dsName(best.d)}, P = ${best.p}`:""],
+    ["Worst speedup", worst?worst.s.toFixed(2)+"×":"–", worst?`${dsName(worst.d)}, P = ${worst.p}`:""],
+    ["Grids verified", `${m.verified}/${m.verified+m.verifyFailed}`, "independent verifier"],
+    ["Tests passed", `${pass}/${t.length}`, "functional tests F1–F9"],
+  ];
+  $("kpis").innerHTML = kp.map(k=>`<div class="card"><div class="k">${k[0]}</div><div class="v">${k[1]}</div><div class="s">${k[2]}</div></div>`).join("");
+  const sp=dsSeries((d,p)=>d.perP[p]?.speedup,ds);
+  $("ovSpeed").innerHTML=lineChart({xs:W,series:sp,ideal:W,yFmt:v=>v+"×"}); legend("ovSpeedLg",[...sp.map(s=>({name:s.name,color:s.color})),{name:"ideal (S = P)",color:"var(--muted)"}],true);
+  renderTimeChart("ovTime","ovTimeLg",ds,true);
+  const L=[];
+  ds.forEach(d=>{ if(d.included===0){ L.push(`${dsName(d)}: all puzzles excluded because of timeouts.`); return; }
+    let bp=null; W.forEach(p=>{const x=d.perP[p]; if(x&&(bp==null||x.speedup>d.perP[bp].speedup)) bp=p;});
+    if(bp==null) return; const x=d.perP[bp];
+    L.push(`<b>${dsName(d)}</b>: sequential ${fmtMs(d.seqMeanMs)}; best parallel result at P = ${bp} with speedup ${x.speedup.toFixed(2)}× (efficiency ${(x.efficiency*100).toFixed(0)} %). `+(x.speedup<1?"Overhead outweighs the gain here.":x.speedup>=bp*0.95?"Close to linear.":"Gain is real but below linear."));
+  });
+  if(m.machine.logicalProcessors < Math.max(...W)) L.push(`This data was measured with ${m.machine.logicalProcessors} logical processor(s); worker counts above that share the same core(s), so gains come from search order (see the “work done” chart), not from extra hardware.`);
+  $("findings").innerHTML=L.map(x=>`<li>${x}</li>`).join("");
+}
+function renderTimeChart(el,lg,ds,log){
+  const W=workersList();
+  const series=[{name:"Sequential",color:CFG_COLORS.seq,vals:ds.map(d=>d.seqMedianMs==null?null:d.seqMeanMs)}]
+    .concat(W.map(p=>({name:`P = ${p}`,color:CFG_COLORS[p]||"var(--accent)",vals:ds.map(d=>d.perP[p]?.meanMs)})));
+  $(el).innerHTML=barChart({cats:ds.map(dsName),series,log}); legend(lg,series.map(s=>({name:s.name,color:s.color})));
+}
+function renderBench(){
+  if(!R){ return; }
+  const size=+$("bSize").value, log=$("bLog").checked, W=workersList();
+  const ds=R.datasets.filter(d=>!size||d.size===size);
+  renderTimeChart("bTime","bTimeLg",ds,log);
+  const sp=dsSeries((d,p)=>d.perP[p]?.speedup,ds);
+  $("bSpeed").innerHTML=lineChart({xs:W,series:sp,ideal:W,yFmt:v=>v+"×"}); legend("bSpeedLg",[...sp.map(s=>({name:s.name,color:s.color})),{name:"ideal",color:"var(--muted)"}],true);
+  const ef=dsSeries((d,p)=>d.perP[p]?.efficiency!=null?d.perP[p].efficiency*100:null,ds);
+  $("bEff").innerHTML=lineChart({xs:W,series:ef,ideal:W.map(()=>100),yFmt:v=>v+"%"}); legend("bEffLg",[...ef.map(s=>({name:s.name,color:s.color})),{name:"ideal 100 %",color:"var(--muted)"}],true);
+  const wk=dsSeries((d,p)=>d.perP[p]?.nodeRatio,ds);
+  $("bWork").innerHTML=lineChart({xs:W,series:wk,ideal:W.map(()=>1),yFmt:v=>v+"×"}); legend("bWorkLg",[...wk.map(s=>({name:s.name,color:s.color})),{name:"equal work (1×)",color:"var(--muted)"}],true);
+
+  $("t5").innerHTML=`<table><tr><th>Dataset</th><th>Sequential</th>${W.map(p=>`<th>P = ${p}</th>`).join("")}</tr>`+
+    ds.map(d=>`<tr><td>${dsName(d)}${d.timeouts?` <span class="chip bad">${d.timeouts} timeout</span>`:""}</td><td>${fmtMs(d.seqMeanMs)} / ${fmtMs(d.seqMedianMs)}</td>${W.map(p=>{const x=d.perP[p];return `<td>${x?fmtMs(x.meanMs)+" / "+fmtMs(x.medianMs):"–"}</td>`}).join("")}</tr>`).join("")+"</table>";
+  $("t6").innerHTML=`<table><tr><th>Dataset</th>${W.map(p=>`<th>P = ${p} (S / E)</th>`).join("")}</tr>`+
+    ds.map(d=>`<tr><td>${dsName(d)}</td>${W.map(p=>{const x=d.perP[p]; if(!x) return "<td>–</td>"; const c=x.speedup>=1.05?"good":x.speedup<=0.95?"bad":""; return `<td class="${c}">${x.speedup.toFixed(2)} / ${(x.efficiency*100).toFixed(1)} %</td>`}).join("")}</tr>`).join("")+"</table>";
+  const rows=R.results.filter(r=>!size||r.size===size), pz=Object.fromEntries(R.puzzles.map(p=>[p.id,p]));
+  $("tPuz").innerHTML=`<table><tr><th>Puzzle</th><th>Clues</th><th>Seq. nodes</th><th>Unique</th><th>Sequential</th>${W.map(p=>`<th>P = ${p}</th>`).join("")}</tr>`+
+    rows.map(r=>{ const p=pz[r.id]||{}, sq=r.configs.seq;
+      return `<tr><td>${r.id}</td><td>${p.clues??""}</td><td>${p.seqNodes??""}</td><td>${p.unique??""}</td><td title="min ${fmtMs(sq.min)} / max ${fmtMs(sq.max)} / sd ${fmtMs(sq.std)}">${sq.median!=null?fmtMs(sq.median):sq.status}</td>`+
+        W.map(w=>{ const c=r.configs[w], s=r.speedup[w]; if(!c||c.median==null) return `<td class="bad">${c?c.status:"–"}</td>`; const cl=s>=1.05?"good":s<=0.95?"bad":""; return `<td class="${cl}" title="min ${fmtMs(c.min)} / max ${fmtMs(c.max)} / sd ${fmtMs(c.std)}">${fmtMs(c.median)}<br><small>${s!=null?s.toFixed(2)+"×":""}</small></td>`; }).join("")+"</tr>"; }).join("")+"</table>";
+}
+function renderTests(){
+  if(!R){ $("testTable").innerHTML="<p class='hint'>No results loaded.</p>"; return; }
+  $("testTable").innerHTML=`<table><tr><th>ID</th><th>Size</th><th>Test</th><th>Expected</th><th style="text-align:left">Actual</th><th>Result</th></tr>`+
+    R.tests.map(t=>`<tr><td>${t.id}</td><td>${t.size?t.size+"×"+t.size:"all"}</td><td style="text-align:left">${t.description}</td><td style="text-align:left">${t.expected}</td><td style="text-align:left">${t.actual}</td><td class="${t.pass?"pass":"fail"}">${t.pass?"PASS":"FAIL"}</td></tr>`).join("")+"</table>";
+}
+function renderBadge(){
+  if(!R){ $("dataBadge").textContent="no results loaded"; $("dataBadge").className="badge warn"; return; }
+  const m=R.meta.machine; $("dataBadge").textContent=`${m.logicalProcessors} logical CPU · ${m.build} · ${R.meta.generatedUtc}`;
+  $("dataBadge").className="badge"+(m.logicalProcessors<4?" warn":"");
+}
+function renderAll(){ renderBadge(); renderOverview(); renderBench(); renderTests(); }
+
+/* ------------------------------------------------------------------ tabs & file loading */
+$("tabs").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return;
+  document.querySelectorAll("#tabs button").forEach(x=>x.classList.toggle("active",x===b));
+  document.querySelectorAll("main > section").forEach(s=>s.hidden = s.id!=="tab-"+b.dataset.tab);
+  if(b.dataset.tab==="viz") vizShow();
+});
+$("fileIn").addEventListener("change",e=>{ const f=e.target.files[0]; if(!f) return; const rd=new FileReader();
+  rd.onload=()=>{ let t=rd.result.trim(); t=t.replace(/^window\.SUDOKU_RESULTS\s*=\s*/,"").replace(/;\s*$/,""); try{ R=JSON.parse(t); renderAll(); fillPuzzles(); resetViz(); }catch(err){ alert("Could not read that file: "+err.message); } };
+  rd.readAsText(f); });
+["bSize","bLog"].forEach(id=>$(id).addEventListener("change",renderBench));
+
+/* ================================================================== VISUALIZER ENGINE */
+/* Same search as the C# code: MRV (first minimum in row-major order), ascending candidates, bit masks. */
+function candidates(g,N,b,r,c){ let used=0; const rb=r*N; for(let i=0;i<N;i++) used|=(1<<g[rb+i])|(1<<g[i*N+c]);
+  const r0=r-r%b,c0=c-c%b; for(let i=0;i<b;i++){ const o=(r0+i)*N+c0; for(let j=0;j<b;j++) used|=1<<g[o+j]; }
+  return (~used)&((1<<(N+1))-2); }
+function selectCell(g,N,b){ let best=99,br=-1,bc=-1,bm=0;
+  for(let r=0;r<N;r++) for(let c=0;c<N;c++){ if(g[r*N+c]!==0) continue; const m=candidates(g,N,b,r,c); let k=0,x=m; while(x){x&=x-1;k++;}
+    if(k<best){ best=k;br=r;bc=c;bm=m; if(k===0) return {r:br,c:bc,mask:bm}; } }
+  return br<0?null:{r:br,c:bc,mask:bm}; }
+function verifyGrid(puz,s,N){ const b=Math.round(Math.sqrt(N)), full=(1<<(N+1))-2;
+  for(let u=0;u<N;u++){ let row=0,col=0,box=0; for(let i=0;i<N;i++){ const x=s[u*N+i],y=s[i*N+u],z=s[(Math.floor(u/b)*b+Math.floor(i/b))*N+(u%b)*b+(i%b)];
+    if(x<1||x>N||y<1||y>N||z<1||z>N) return false; row|=1<<x; col|=1<<y; box|=1<<z; if(puz[u*N+i]!==0&&puz[u*N+i]!==s[u*N+i]) return false; }
+    if(row!==full||col!==full||box!==full) return false; } return true; }
+
+class Search{
+  constructor(g,N){ this.g=g; this.N=N; this.b=Math.round(Math.sqrt(N)); this.stack=[]; this.state="select"; this.status="running"; this.steps=0; this.nodes=0; this.backtracks=0; this.last=null; }
+  step(){ if(this.status!=="running") return; this.steps++;
+    const N=this.N;
+    if(this.state==="select"){ const s=selectCell(this.g,N,this.b); if(!s){ this.status="solved"; return; } this.stack.push({r:s.r,c:s.c,mask:s.mask,v:0}); }
+    const f=this.stack[this.stack.length-1]; let v=f.v+1; while(v<=N && !((f.mask>>v)&1)) v++;
+    if(v>N){ this.g[f.r*N+f.c]=0; this.stack.pop(); this.backtracks++; this.last={r:f.r,c:f.c,kind:"undo"}; this.state="advance"; if(!this.stack.length) this.status="failed"; return; }
+    f.v=v; this.g[f.r*N+f.c]=v; this.nodes++; this.last={r:f.r,c:f.c,kind:"place"}; this.state="select"; }
+}
+
+class ParSim{
+  constructor(puz,N,P){
+    this.N=N; this.P=P; this.puz=puz; this.b=Math.round(Math.sqrt(N)); this.t=0; this.prep=0; this.status="running"; this.done=false;
+    this.solution=null; this.cancel=false; this.winner=-1; this.segs=[]; this.next=0; this.solvedEarly=null;
+    let frontier=[Int16Array.from(puz)]; const target=8*P;
+    outer: while(frontier.length>0 && frontier.length<target){ const nx=[];
+      for(const s of frontier){ this.prep++; const sel=selectCell(s,N,this.b);
+        if(!sel){ this.solvedEarly=s; break outer; }
+        for(let v=1;v<=N;v++){ if(!((sel.mask>>v)&1)) continue; const ch=Int16Array.from(s); ch[sel.r*N+sel.c]=v; nx.push(ch); } }
+      frontier=nx; }
+    this.boards=this.solvedEarly?[]:frontier.map((g,i)=>({id:i,grid:g,state:"queued",steps:0}));
+    this.frontierSize=this.boards.length;
+    this.workers=Array.from({length:P},(_,i)=>({id:i,search:null,board:null,active:false,t0:0,steps:0}));
+    this.phase="frontier";
+  }
+  get work(){ return this.prep+this.workers.reduce((a,w)=>a+w.steps,0); }
+  endSeg(w,outcome){ this.segs.push({w:w.id,board:w.board.id,t0:w.t0,t1:this.t,outcome}); w.active=false; }
+  finish(st){ this.done=true; this.status=st; this.phase="done"; this.boards.forEach(b=>{ if(b.state==="queued") b.state="skipped"; }); }
+  tick(){
+    if(this.done) return; this.t++;
+    if(this.t<=this.prep){ if(this.t===this.prep){ if(this.solvedEarly){ this.solution=this.solvedEarly; this.finish("solved"); } else if(!this.boards.length) this.finish("unsolvable"); else this.phase="search"; } return; }
+    for(const w of this.workers){
+      if(w.active){
+        if(this.cancel){ w.board.state="cancelled"; this.endSeg(w,"cancelled"); continue; }
+        w.search.step(); w.steps++; w.board.steps++;
+        if(w.search.status==="solved"){ w.board.state="solved"; this.endSeg(w,"solved"); this.solution=w.search.g; this.cancel=true; this.winner=w.id; }
+        else if(w.search.status==="failed"){ w.board.state="failed"; this.endSeg(w,"failed"); }
+      } else if(!this.cancel && this.next<this.boards.length){
+        const bd=this.boards[this.next++]; bd.state="running"; w.board=bd; w.search=new Search(Int16Array.from(bd.grid),this.N); w.active=true; w.t0=this.t;
+      }
+    }
+    if(!this.workers.some(w=>w.active) && (this.cancel || this.next>=this.boards.length)) this.finish(this.solution?"solved":"unsolvable");
+  }
+}
+
+/* ---------- drawing ---------- */
+let COL={};
+function loadColors(){ ["--grid-bg","--grid-line","--grid-thick","--given","--placed","--hi-place","--hi-undo","--idle","--seq","--p1","--p2","--p4","--p8","--good","--bad","--warn","--muted","--text","--accent"].forEach(k=>COL[k]=css(k)); }
+function drawGrid(cv,N,g,given,hi,opts={}){
+  const ctx=cv.getContext("2d"), dpr=window.devicePixelRatio||1, size=cv.clientWidth||cv.width;
+  if(cv.width!==Math.round(size*dpr)){ cv.width=Math.round(size*dpr); cv.height=Math.round(size*dpr); }
+  ctx.setTransform(dpr,0,0,dpr,0,0); const cell=size/N, b=Math.round(Math.sqrt(N));
+  ctx.fillStyle=COL["--grid-bg"]; ctx.fillRect(0,0,size,size);
+  if(hi){ ctx.fillStyle=hi.kind==="place"?COL["--hi-place"]:COL["--hi-undo"]; ctx.fillRect(hi.c*cell,hi.r*cell,cell,cell); }
+  if(opts.border){ ctx.fillStyle=opts.border; ctx.globalAlpha=.12; ctx.fillRect(0,0,size,size); ctx.globalAlpha=1; }
+  ctx.lineWidth=1; ctx.strokeStyle=COL["--grid-line"]; ctx.beginPath();
+  for(let i=0;i<=N;i++){ if(i%b===0) continue; ctx.moveTo(i*cell,0); ctx.lineTo(i*cell,size); ctx.moveTo(0,i*cell); ctx.lineTo(size,i*cell); } ctx.stroke();
+  ctx.lineWidth=opts.mini?1.4:2; ctx.strokeStyle=COL["--grid-thick"]; ctx.beginPath();
+  for(let i=0;i<=N;i+=b){ const p=Math.min(i*cell,size-1); ctx.moveTo(p,0); ctx.lineTo(p,size); ctx.moveTo(0,p); ctx.lineTo(size,p); } ctx.stroke();
+  const showText=cell>=8; ctx.textAlign="center"; ctx.textBaseline="middle";
+  for(let r=0;r<N;r++) for(let c=0;c<N;c++){ const v=g[r*N+c]; if(!v) continue; const isGiven=given[r*N+c]!==0;
+    if(showText){ ctx.font=`${isGiven?"700":"500"} ${Math.floor(cell*0.62)}px system-ui,sans-serif`; ctx.fillStyle=isGiven?COL["--given"]:COL["--placed"]; ctx.fillText(sym(v),c*cell+cell/2,r*cell+cell/2+1); }
+    else { ctx.fillStyle=isGiven?COL["--given"]:COL["--placed"]; ctx.globalAlpha=isGiven?.85:.55; ctx.fillRect(c*cell+1,r*cell+1,cell-2,cell-2); ctx.globalAlpha=1; } }
+}
+const STATE_COL=()=>({queued:COL["--idle"],running:COL["--p1"],failed:COL["--seq"],solved:COL["--good"],cancelled:COL["--p4"],skipped:COL["--idle"]});
+function drawQueue(cv,sim){
+  const ctx=cv.getContext("2d"), dpr=window.devicePixelRatio||1, W=cv.clientWidth||700;
+  const n=Math.max(sim.frontierSize,1), tile=12, gap=3, per=Math.max(1,Math.floor((W-2)/(tile+gap))), rows=Math.ceil(n/per), H=rows*(tile+gap)+4;
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){ cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr); cv.style.height=H+"px"; }
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H); const sc=STATE_COL();
+  if(sim.phase==="frontier"){ // frontier is still being built: show progress
+    const shown=Math.round(sim.frontierSize*Math.min(1,sim.t/Math.max(sim.prep,1)));
+    for(let i=0;i<shown;i++){ ctx.fillStyle=COL["--idle"]; ctx.fillRect(2+(i%per)*(tile+gap),2+Math.floor(i/per)*(tile+gap),tile,tile); } return; }
+  sim.boards.forEach((bd,i)=>{ const x=2+(i%per)*(tile+gap), y=2+Math.floor(i/per)*(tile+gap); ctx.fillStyle=sc[bd.state];
+    if(bd.state==="skipped"){ ctx.strokeStyle=COL["--muted"]; ctx.lineWidth=1; ctx.strokeRect(x+.5,y+.5,tile-1,tile-1); } else ctx.fillRect(x,y,tile,tile); });
+}
+function drawGantt(cv,sim){
+  const ctx=cv.getContext("2d"), dpr=window.devicePixelRatio||1, W=cv.clientWidth||700, lane=24, top=22, left=70, H=top+(sim.P+1)*lane+22;
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){ cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr); cv.style.height=H+"px"; }
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
+  const T=Math.max(sim.t,10), x=t=>left+(W-left-8)*t/T; ctx.font="11px system-ui,sans-serif"; ctx.textBaseline="middle";
+  ctx.fillStyle=COL["--muted"]; ctx.textAlign="right"; ctx.fillText("frontier",left-8,top+lane/2);
+  for(let i=0;i<sim.P;i++) ctx.fillText("worker "+(i+1),left-8,top+(i+1)*lane+lane/2);
+  const sc=STATE_COL(); const col={failed:COL["--seq"],solved:COL["--good"],cancelled:COL["--p4"]};
+  // frontier (serial) block
+  ctx.fillStyle=COL["--accent"]; ctx.globalAlpha=.55; ctx.fillRect(x(0),top+3,x(Math.min(sim.t,sim.prep))-x(0),lane-6); ctx.globalAlpha=1;
+  const block=(w,t0,t1,c,label)=>{ const px=x(t0), pw=Math.max(1,x(t1)-px), y=top+(w+1)*lane+3; ctx.fillStyle=c; ctx.fillRect(px,y,pw-(pw>3?1:0),lane-6); if(pw>22){ ctx.fillStyle="#fff"; ctx.textAlign="center"; ctx.fillText(label,px+pw/2,y+(lane-6)/2); } };
+  sim.segs.forEach(s=>block(s.w,s.t0,s.t1,col[s.outcome],"#"+(s.board+1)));
+  sim.workers.forEach(w=>{ if(w.active) block(w.id,w.t0,sim.t,COL["--p1"],"#"+(w.board.id+1)); });
+  ctx.strokeStyle=COL["--grid-line"]; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(left,top+lane); ctx.lineTo(W-8,top+lane); ctx.stroke();
+  // time axis
+  ctx.fillStyle=COL["--muted"]; ctx.textAlign="center"; const step=niceMax(T/5); for(let t=0;t<=T;t+=step){ ctx.fillText(t>=1000?(t/1000)+"k":t,x(t),H-8); }
+  ctx.textAlign="left"; ctx.fillText("ticks",W-34,H-8);
+}
+
+/* ---------- controller ---------- */
+const SPEEDS=[1,2,5,10,25,50,100,250,500,1000,2500,5000];
+const V={N:9,puz:null,given:null,serial:null,par:null,running:false,raf:0,custom:null,built:false};
+function allPuzzles(){ return (R&&R.puzzles&&R.puzzles.length)?R.puzzles:BUILTIN_PUZZLES; }
+function parsePuzzle(text){ const ch=[...text].filter(c=>!/\s/.test(c)); const N=ch.length===81?9:ch.length===256?16:0; if(!N) throw new Error(`Need 81 or 256 symbols, found ${ch.length}.`);
+  const g=new Int16Array(N*N); ch.forEach((c,i)=>{ let v; if(c==="."||c==="0") v=0; else if(/[1-9]/.test(c)) v=+c; else if(/[A-Ga-g]/.test(c)) v=c.toUpperCase().charCodeAt(0)-55; else throw new Error(`Unknown symbol '${c}' at ${i+1}.`); if(v>N) throw new Error(`Symbol '${c}' not allowed in ${N}×${N}.`); g[i]=v; });
+  const b=Math.round(Math.sqrt(N)); for(let r=0;r<N;r++) for(let c=0;c<N;c++){ const v=g[r*N+c]; if(!v) continue; for(let i=0;i<N;i++){ if(i!==c&&g[r*N+i]===v) throw new Error(`Value ${sym(v)} repeated in row ${r+1}.`); if(i!==r&&g[i*N+c]===v) throw new Error(`Value ${sym(v)} repeated in column ${c+1}.`); }
+    const r0=r-r%b,c0=c-c%b; for(let i=0;i<b;i++)for(let j=0;j<b;j++){ const rr=r0+i,cc=c0+j; if((rr!==r||cc!==c)&&g[rr*N+cc]===v) throw new Error(`Value ${sym(v)} repeated in a box.`); } }
+  return {N,g}; }
+function fillPuzzles(){ const N=+$("vSize").value, sel=$("vPuz"); const list=allPuzzles().filter(p=>p.size===N);
+  sel.innerHTML=list.map(p=>`<option value="${p.id}">${p.id} · ${p.clues} clues · ${p.seqNodes.toLocaleString()} nodes${p.seqNodes>60000?" (long)":""}</option>`).join("")+(V.custom&&V.custom.N===N?`<option value="__custom">Custom puzzle</option>`:""); }
+function currentPuzzle(){ const id=$("vPuz").value; if(id==="__custom"&&V.custom) return V.custom; const p=allPuzzles().find(x=>x.id===id); if(!p) return null; return parsePuzzle(p.puzzle||p.line); }
+function resetViz(){
+  V.running=false; V.reported=false; cancelAnimationFrame(V.raf); $("vPlay").textContent="▶ Start"; $("vMsg").textContent="";
+  let pz; try{ pz=currentPuzzle(); }catch(e){ $("vMsg").textContent=e.message; return; } if(!pz) return;
+  V.N=pz.N; V.puz=pz.g; V.given=Int16Array.from(pz.g); const P=+$("vP").value;
+  V.serial=new Search(Int16Array.from(pz.g),pz.N); V.par=new ParSim(pz.g,pz.N,P);
+  buildWorkers(P); $("vResult").innerHTML="Press <b>Start</b> to run both solvers."; vizRender();
+}
+function buildWorkers(P){ $("workers").innerHTML=Array.from({length:P},(_,i)=>`<div class="wk" id="wk${i}"><div class="t"><b>Worker ${i+1}</b><span id="wkS${i}" class="chip">idle</span></div><canvas id="wkC${i}" width="170" height="170" style="width:100%"></canvas><div style="font-size:12px;color:var(--muted);margin-top:3px">board <b id="wkB${i}">–</b> · steps <b id="wkN${i}">0</b></div></div>`).join(""); }
+function setChip(el,txt,cls){ el.textContent=txt; el.className="chip "+(cls||""); }
+function vizRender(){
+  loadColors(); const s=V.serial, p=V.par, N=V.N; if(!s) return;
+  drawGrid($("sCanvas"),N,s.g,V.given,s.last);
+  $("sSteps").textContent=s.steps.toLocaleString(); $("sNodes").textContent=s.nodes.toLocaleString(); $("sBack").textContent=s.backtracks.toLocaleString(); $("sDepth").textContent=s.stack.length;
+  setChip($("sChip"), s.status==="running"?(V.running||s.steps?"searching":"ready"):s.status==="solved"?"solved":"no solution", s.status==="running"?(s.steps?"run":""):s.status==="solved"?"ok":"bad");
+  $("pTicks").textContent=p.t.toLocaleString(); $("pFront").textContent=(p.phase==="frontier"?Math.round(p.frontierSize*Math.min(1,p.t/Math.max(p.prep,1))):p.frontierSize)+" / ≥"+8*p.P; $("pWork").textContent=p.work.toLocaleString();
+  $("pPhase").textContent=p.phase==="frontier"?(p.t?"1 · building frontier (serial)":"–"):p.phase==="search"?"2 · parallel search":"finished";
+  setChip($("pChip"), p.done?(p.status==="solved"?"solved":"no solution"):(p.t?"searching":"ready"), p.done?(p.status==="solved"?"ok":"bad"):(p.t?"run":""));
+  drawQueue($("qCanvas"),p); drawGantt($("gCanvas"),p);
+  p.workers.forEach((w,i)=>{ const cv=$("wkC"+i); if(!cv) return;
+    if(w.search){ drawGrid(cv,N,w.search.g,V.given,w.active?w.search.last:null,{mini:true,border:w.id===p.winner?COL["--good"]:null}); }
+    else drawGrid(cv,N,V.puz,V.given,null,{mini:true});
+    const last=p.segs.filter(x=>x.w===i).pop();
+    $("wkB"+i).textContent=w.board?("#"+(w.board.id+1)):"–"; $("wkN"+i).textContent=w.steps.toLocaleString();
+    setChip($("wkS"+i), w.active?"searching":p.winner===i?"found it":last?last.outcome:"idle", w.active?"run":p.winner===i?"ok":last&&last.outcome==="cancelled"?"bad":"");
+    $("wk"+i).classList.toggle("win",p.winner===i); });
+  // race bars
+  const st=s.steps, pt=p.t, mx=Math.max(st,pt,1);
+  $("bars").innerHTML=`<div class="row"><span>Serial</span><div class="track"><div class="fill" style="width:${100*st/mx}%;background:var(--seq)"></div></div><span>${st.toLocaleString()} ticks</span></div>`+
+    `<div class="row"><span>Parallel (P=${p.P})</span><div class="track"><div class="fill" style="width:${100*pt/mx}%;background:var(--accent)"></div></div><span>${pt.toLocaleString()} ticks</span></div>`;
+  if(s.status!=="running" && p.done && !V.reported){ V.reported=true; report(); }
+}
+function report(){
+  const s=V.serial,p=V.par,N=V.N; const S=s.steps/p.t, E=S/p.P;
+  const sv=s.status==="solved", pv=p.status==="solved";
+  let h=`<div class="big">Simulated speedup ${S.toFixed(2)}× · efficiency ${(E*100).toFixed(0)} %</div>`;
+  h+=`<div>Serial: ${s.steps.toLocaleString()} ticks. Parallel with ${p.P} workers: ${p.t.toLocaleString()} ticks (${p.prep.toLocaleString()} serial frontier ticks + ${(p.t-p.prep).toLocaleString()} parallel ticks).</div>`;
+  h+=`<div>Total parallel work: ${p.work.toLocaleString()} steps, i.e. ${(p.work/s.steps).toFixed(2)}× the serial work. Worker utilisation during the parallel phase: ${p.t>p.prep?(100*(p.work-p.prep)/(p.P*(p.t-p.prep))).toFixed(0):0} %.</div>`;
+  if(sv&&pv){ const a=verifyGrid(V.puz,s.g,N), b=verifyGrid(V.puz,p.solution,N), same=s.g.every((v,i)=>v===p.solution[i]);
+    h+=`<div>Serial grid verified: <b class="${a?"pass":"fail"}">${a?"yes":"NO"}</b> · parallel grid verified: <b class="${b?"pass":"fail"}">${b?"yes":"NO"}</b> · ${same?"both found the same solution":"the solutions differ (the puzzle has several solutions; both are valid, the first one found wins)"}.</div>`; }
+  else if(!sv&&!pv) h+=`<div>Both solvers report that this puzzle has no solution.</div>`;
+  h+=`<div style="color:var(--muted);margin-top:4px">${S>1.05?"Parallel search reached the answer sooner, because the work was spread over workers or a worker landed in the right branch early.":S<0.95?"Parallel needed more ticks: the frontier is built serially and workers also explore branches the serial search never reaches.":"About equal: the parallel gain was cancelled by the serial frontier phase."}</div>`;
+  $("vResult").innerHTML=h;
+}
+function tickOnce(){ if(V.serial.status==="running") V.serial.step(); V.par.tick(); }
+function loop(){ if(!V.running) return; const n=SPEEDS[+$("vSpeed").value], t0=performance.now();
+  for(let i=0;i<n && performance.now()-t0<14;i++){ tickOnce(); if(V.serial.status!=="running"&&V.par.done) break; }
+  vizRender(); if(V.serial.status!=="running"&&V.par.done){ V.running=false; $("vPlay").textContent="▶ Start"; return; } V.raf=requestAnimationFrame(loop); }
+function vizShow(){ if(!V.built){ V.built=true; fillPuzzles(); resetViz(); } else vizRender(); }
+
+$("vPlay").onclick=()=>{ if(V.serial.status!=="running"&&V.par.done){ resetViz(); } V.running=!V.running; $("vPlay").textContent=V.running?"❚❚ Pause":"▶ Start"; V.reported=false; if(V.running) loop(); };
+$("vStep").onclick=()=>{ V.running=false; $("vPlay").textContent="▶ Start"; if(V.serial.status==="running"||!V.par.done){ tickOnce(); vizRender(); } };
+$("vReset").onclick=()=>{ V.reported=false; resetViz(); };
+$("vSize").onchange=()=>{ fillPuzzles(); V.reported=false; resetViz(); };
+$("vPuz").onchange=$("vP").onchange=()=>{ V.reported=false; resetViz(); };
+$("vSpeed").oninput=()=>{ $("vSpeedTxt").textContent=SPEEDS[+$("vSpeed").value]+" ticks/frame"; };
+$("vUse").onclick=()=>{ try{ const pz=parsePuzzle($("vCustom").value); V.custom=pz; $("vSize").value=pz.N; fillPuzzles(); $("vPuz").value="__custom"; $("vMsg").textContent=""; V.reported=false; resetViz(); }catch(e){ $("vMsg").textContent=e.message; } };
+$("vSpeedTxt").textContent=SPEEDS[+$("vSpeed").value]+" ticks/frame";
+$("qLegend").innerHTML=[["--idle","queued"],["--p1","running"],["--seq","exhausted (no solution)"],["--good","solution"],["--p4","cancelled"]].map(([c,t])=>`<span><i style="background:var(${c});border:1px solid var(--border)"></i>${t}</span>`).join("");
+$("gLegend").innerHTML=[["--accent","serial frontier build"],["--p1","running"],["--seq","board exhausted"],["--good","solution found"],["--p4","cancelled"]].map(([c,t])=>`<span><i style="background:var(${c})"></i>${t}</span>`).join("");
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{ renderAll(); if(V.built) vizRender(); });
+window.addEventListener("resize",()=>{ if(V.built && !$("tab-viz").hidden) vizRender(); });
+
+loadColors(); renderAll();
+</script>
+</body>
+</html>
